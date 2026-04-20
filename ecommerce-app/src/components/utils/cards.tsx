@@ -92,7 +92,7 @@ const ProductCard = ({
             <span className="text-sm text-gray-400">({reviews})</span>
           </div>
           
-          <span className="text-2xl font-bold text-gray-900">
+          <span className="text-2xl font-bold text-gray-900 test-class">
             ${price.toFixed(2)}
           </span>
         </div>

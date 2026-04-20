@@ -1,9 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation"; // 1. Import the Next.js router
 import Input from "@/components/utils/Input";
+import { shippingdata } from "@/lib/Api/shipping";
+import { useMutation } from "@tanstack/react-query";
 
 export default function ShippingPage() {
+  const router = useRouter(); // 2. Initialize the router
+
   const [form, setForm] = useState({
     firstName: "",
     lastName: "",
@@ -14,17 +19,28 @@ export default function ShippingPage() {
   });
 
   const [shippingMethod, setShippingMethod] = useState<"standard" | "express">("standard");
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const shippingCost = shippingMethod === "express" ? 15 : 0;
 
-  // dummy cart items — replace with your real cart state/context
+  const shippingMutation = useMutation({
+    mutationFn: shippingdata,
+    onSuccess: () => {
+      // 3. Use router.push for smooth, client-side navigation
+      router.push("/payment");
+    },
+    onError: (err: any) => {
+      // 4. Catch the hidden API error and display it!
+      console.error("API Error:", err);
+      setError(err.message || "Failed to submit shipping data. Please try again.");
+    }
+  });
+
+  // Define cart items and totals so the component can submit and render correctly
   const cartItems = [
     { id: 1, name: "Product One", qty: 2, price: 29.99 },
     { id: 2, name: "Product Two", qty: 1, price: 49.99 },
   ];
-
   const subtotal = cartItems.reduce((sum, item) => sum + item.price * item.qty, 0);
   const total = subtotal + shippingCost;
 
@@ -39,50 +55,14 @@ export default function ShippingPage() {
       return;
     }
 
-    setError(null);
-    setLoading(true);
+    setError(null); 
 
-    try {
-      
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
-      
-      const res = await fetch(`${apiUrl}/shipping`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...form,
-          shippingMethod,
-          cartItems,
-          total,
-        }),
-      });
-
-      // Ensure the response is JSON before parsing to prevent unexpected HTML parsing errors
-      const contentType = res.headers.get("content-type");
-      if (!contentType || !contentType.includes("application/json")) {
-        console.error("Received non-JSON response from server");
-        throw new Error("Invalid server response. Check that your API URL points to NestJS (port 3001).");
-      }
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        // NestJS ValidationPipe sends errors in data.message
-        const msg = Array.isArray(data.message) ? data.message.join(", ") : data.message;
-        setError(msg || "Something went wrong.");
-        return;
-      }
-
-      // success — redirect to payment page
-      window.location.href = "/payment";
-
-    } catch (err) {
-      // Log the exact error to the browser's console for debugging
-      console.error("Checkout submission error:", err);
-      setError("Unable to reach server. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+    shippingMutation.mutate({
+      ...form,
+      shippingMethod,
+      cartItems,
+      total,
+    });
   };
 
   return (
@@ -199,10 +179,10 @@ export default function ShippingPage() {
           {/* Submit Button */}
           <button
             onClick={handleSubmit}
-            disabled={loading}
+            disabled={shippingMutation.isPending}
             className="mt-8 w-full bg-black text-white py-3 rounded-md hover:bg-gray-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {loading ? "Processing..." : "Continue to Payment"}
+            {shippingMutation.isPending ? "Submitting..." : "Submit"}
           </button>
         </div>
 
